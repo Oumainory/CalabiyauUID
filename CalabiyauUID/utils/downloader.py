@@ -2,11 +2,14 @@
 
 import hashlib
 from pathlib import Path
+from dataclasses import dataclass
 from collections.abc import Sequence
+
+import httpx
 
 from gsuid_core.utils.download_resource.download_file import download as download_file
 
-from .utils.paths import DATA_DIR
+from .utils.paths import DATA_DIR, REPLAY_CACHE_DIR
 
 IMG_CACHE_DIR: Path = DATA_DIR / "img_cache"
 IMG_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -54,3 +57,46 @@ async def download_images(urls: Sequence[str]) -> list[Path | None]:
     for url in urls:
         paths.append(await download_image(url))
     return paths
+
+
+@dataclass(frozen=True)
+class ReplayDownloadResult:
+    path: Path | None
+    status_code: int | None
+
+
+def replay_cache_path(room_id: str) -> Path:
+    return REPLAY_CACHE_DIR / f"dakanu.com_{room_id}.replay"
+
+
+def find_cached_replay(room_id: str) -> Path | None:
+    target = replay_cache_path(room_id)
+    if target.is_file() and target.stat().st_size > 0:
+        return target
+    return None
+
+
+async def download_replay(room_id: str) -> ReplayDownloadResult:
+    """在同一短期 HTTP 会话中申请并下载回放，结束后关闭会话。"""
+    if not room_id:
+        return ReplayDownloadResult(path=None, status_code=None)
+    REPLAY_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    target = replay_cache_path(room_id)
+    from .api.dakanu import _DEFAULT_HEADERS, fetch_replay_download_ticket
+
+    async with httpx.AsyncClient(headers=_DEFAULT_HEADERS, timeout=120.0, follow_redirects=True) as client:
+        url = await fetch_replay_download_ticket(room_id, client=client)
+        try:
+            result: object = await download_file(
+                url,
+                REPLAY_CACHE_DIR,
+                target.name,
+                sess=client,
+                tag="[卡拉彼丘·回放下载]",
+            )
+        except httpx.HTTPError:
+            return ReplayDownloadResult(path=None, status_code=None)
+    status = result if isinstance(result, int) and not isinstance(result, bool) else None
+    if status == 200 and target.is_file() and target.stat().st_size > 0:
+        return ReplayDownloadResult(path=target, status_code=200)
+    return ReplayDownloadResult(path=None, status_code=status)

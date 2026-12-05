@@ -41,8 +41,8 @@
     "data": [
       {
         "name": "战绩总览",
-        "desc": "查看当前绑定账号或指定 UID/昵称；支持按赛季查看，昵称精确匹配优先",
-        "eg": "战绩总览 [UID或昵称]",
+        "desc": "查看当前绑定账号或指定 UID/昵称；支持 S26EP6、26SP6 等赛季写法，昵称精确匹配优先",
+        "eg": "战绩总览 [UID或昵称] [26SP6]",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -86,8 +86,8 @@
     "data": [
       {
         "name": "排行榜",
-        "desc": "默认查看当前赛季段位榜；可选榜单类型、赛季和区服",
-        "eg": "排行榜 [赛季]",
+        "desc": "默认查看当前赛季段位榜；可选榜单类型、赛季和区服，赛季支持 26SP6 写法",
+        "eg": "排行榜 [26SP6]",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -95,7 +95,7 @@
       {
         "name": "段位榜",
         "desc": "当前赛季段位榜快捷入口",
-        "eg": "段位榜 [赛季]",
+        "eg": "段位榜 [26SP6]",
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
@@ -160,6 +160,125 @@
         "need_ck": false,
         "need_sk": false,
         "need_admin": false
+      }
+    ]
+  },
+  "活动与兑换码": {
+    "desc": "查看当前活动与可用兑换码，并订阅上线和结束提醒",
+    "data": [
+      {
+        "name": "活动",
+        "desc": "查看当前进行中的官方活动时间轴",
+        "eg": "活动",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "兑换码",
+        "desc": "查看当前仍可使用的兑换码、奖励与有效期",
+        "eg": "兑换码",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "订阅活动结束提醒",
+        "desc": "为当前群聊或私聊订阅活动结束前 24 小时提醒",
+        "eg": "订阅活动结束提醒",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "取消订阅活动结束提醒",
+        "desc": "取消当前群聊或私聊的活动结束提醒",
+        "eg": "取消订阅活动结束提醒",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "订阅兑换码",
+        "desc": "订阅新兑换码上线与失效前 24 小时提醒",
+        "eg": "订阅兑换码",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "取消订阅兑换码",
+        "desc": "取消当前群聊或私聊的兑换码提醒",
+        "eg": "取消订阅兑换码",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "社区与趣味": {
+    "desc": "查看世界频道与玩家活跃趋势，抽取游戏表情或查询封禁公告",
+    "data": [
+      {
+        "name": "活跃图",
+        "desc": "查看玩家活跃趋势；可选周期 6h、24h、7d 或 30d",
+        "eg": "活跃图24h",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "世界聊天",
+        "desc": "查看 Dakanu 汇总的世界频道近期消息",
+        "eg": "世界聊天",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "封神榜",
+        "desc": "查看最新封禁名单；可按玩家 UID 或昵称检索",
+        "eg": "封神榜 [UID或昵称]",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "抽表情",
+        "desc": "随机抽取一张表情；可指定角色名",
+        "eg": "抽表情 [角色名]",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      }
+    ]
+  },
+  "回放与资源": {
+    "desc": "下载对局回放或查看独立回放统计分析，并更新静态资源",
+    "data": [
+      {
+        "name": "对局分析",
+        "desc": "查看单场回放解析的玩家统计与逐回合数据；需该局已有解析数据",
+        "eg": "对局分析 <对局编号>",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "回放下载",
+        "desc": "下载 Dakanu 已提供的指定对局回放文件",
+        "eg": "回放下载 <对局编号>",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": false
+      },
+      {
+        "name": "下载全部资源",
+        "desc": "手动同步插件素材与地图、角色配置",
+        "eg": "下载全部资源",
+        "need_ck": false,
+        "need_sk": false,
+        "need_admin": true
       }
     ]
   },

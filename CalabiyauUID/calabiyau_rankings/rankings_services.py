@@ -3,7 +3,13 @@
 import re
 import asyncio
 
-from ..utils.api.dakanu import DakanuError, fetch_rankings, fetch_ranking_types, fetch_ranking_seasons, unpublished_current_season
+from ..utils.api.dakanu import (
+    DakanuError,
+    fetch_rankings,
+    fetch_ranking_types,
+    fetch_ranking_seasons,
+    unpublished_current_season,
+)
 from ..utils.helper.map_images import load_map_images
 from ..utils.helper.role_images import load_role_images
 from ..utils.helper.player_images import load_avatar_images
@@ -48,11 +54,16 @@ def _asset_ids(payload: dict[str, object]) -> tuple[set[int], set[int]]:
 
 
 def _remove_season_tag(raw_text: str) -> tuple[str, str | None]:
-    match = re.search(r"(?<!\S)(S\d+EP\d+)(?!\S)", raw_text, re.IGNORECASE)
+    match = re.search(r"(?<!\S)(S\d+EP\d+|\d+SP\d+)(?!\S)", raw_text, re.IGNORECASE)
     if match is None:
         return raw_text, None
     remaining = f"{raw_text[:match.start()]} {raw_text[match.end():]}"
-    return " ".join(remaining.split()), match.group(1).upper()
+    season = match.group(1).upper()
+    if season[0].isdigit():
+        parts = re.fullmatch(r"(\d+)SP(\d+)", season)
+        if parts is not None:
+            season = f"S{int(parts.group(1))}EP{int(parts.group(2))}"
+    return " ".join(remaining.split()), season
 
 
 async def _season_id(label: str | None, region: str) -> tuple[int | None, str]:
@@ -92,7 +103,7 @@ async def build_rankings_card(raw_text: str, *, forced_type: int | None = None) 
         else:
             remaining.append(token)
     if remaining:
-        raise DakanuError("用法：kq排行榜 [段位榜/团队乱斗榜/极限推进榜/挑战榜/晶源感染榜] [S26EP4] [国际服]")
+        raise DakanuError("用法：kq排行榜 [段位榜/团队乱斗榜/极限推进榜/挑战榜/晶源感染榜] [26SP6] [国际服]")
     if selected_type is None:
         selected_type = RANK_TYPES["段位榜"]
 

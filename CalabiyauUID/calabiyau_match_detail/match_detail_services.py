@@ -23,7 +23,7 @@ def _read_image_uri(path: Path) -> str:
 
 
 async def _load_map_image(map_info: MapInfo | None) -> str:
-    if map_info is None:
+    if map_info is None or not map_info.slug:
         return ""
     path = await resolve_image(_map_url(map_info.slug), local_map_slug_image(map_info.slug))
     if path is None:
