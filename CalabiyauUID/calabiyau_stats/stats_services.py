@@ -31,9 +31,9 @@ from ..utils.render.html.summary_card import (
     SummaryAssets,
     tier_index,
     peak_segment,
+    display_roles,
     render_summary_card,
     challenge_tier_index,
-    display_roles,
     previous_season_ranked,
 )
 
@@ -44,11 +44,16 @@ async def resolve_player_id(ev: Event, *, raw_text: str | None = None) -> tuple[
 
 
 def extract_season_tag(raw_text: str) -> tuple[str, str | None]:
-    match = re.search(r"(?<!\S)(S\d+EP\d+)(?!\S)", raw_text, re.IGNORECASE)
+    match = re.search(r"(?<!\S)(S\d+EP\d+|\d+SP\d+)(?!\S)", raw_text, re.IGNORECASE)
     if match is None:
         return raw_text, None
     cleaned = f"{raw_text[:match.start()]} {raw_text[match.end():]}".strip()
-    return " ".join(cleaned.split()), match.group(1).upper()
+    season = match.group(1).upper()
+    if season[0].isdigit():
+        parts = re.fullmatch(r"(\d+)SP(\d+)", season)
+        if parts is not None:
+            season = f"S{int(parts.group(1))}EP{int(parts.group(2))}"
+    return " ".join(cleaned.split()), season
 
 
 async def ensure_player_snapshot(player_id: str, *, refresh: bool = False, region: str = "cn") -> PlayerSnapshot:

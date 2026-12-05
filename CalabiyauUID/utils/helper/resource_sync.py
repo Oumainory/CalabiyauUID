@@ -13,6 +13,7 @@ from gsuid_core.utils.plugins_update.git_async import (
     git_get_current_commit,
 )
 
+from .maps import reload_maps_data
 from ..utils.paths import RESOURCE_DIR
 
 RESOURCE_REPO_URL = "https://cnb.cool/shiysssysy/CalabiyauUID-resourse"
@@ -51,6 +52,7 @@ async def update_resources() -> bool:
             if not success:
                 logger.warning(f"{_RESOURCE_TAG} 首次克隆失败：{message}")
                 return False
+            reload_maps_data()
             logger.success(f"{_RESOURCE_TAG} 资源仓库首次克隆完成")
             return True
 
@@ -81,6 +83,7 @@ async def update_resources() -> bool:
             logger.info(f"{_RESOURCE_TAG} 资源已是最新")
         else:
             logger.success(f"{_RESOURCE_TAG} 资源更新完成")
+        reload_maps_data()
         return True
 
 

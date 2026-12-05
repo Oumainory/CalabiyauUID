@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import TypedDict, TypeGuard, NotRequired
 from threading import Lock
 from collections import OrderedDict
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urljoin, urlsplit, urlencode
 
 import httpx
 
@@ -989,3 +989,156 @@ async def fetch_season_data(player_id: str, season_id: int, *, region: str = "cn
         return None
     season = payload.get("season")
     return season if isinstance(season, dict) else None
+
+
+async def fetch_game_activity(range_key: str = "24h", *, region: str = "cn") -> dict[str, object]:
+    """读取 Dakanu 玩家活跃趋势及活跃估算。"""
+    if range_key not in {"6h", "24h", "7d", "30d"}:
+        raise ValueError(f"不支持的活跃范围：{range_key}")
+    payload = await _fetch_public_json(
+        "/api/activity/game",
+        params={"range": range_key},
+        region=region,
+        cache_group="game-activity",
+        cache_ttl=60,
+    )
+    if not isinstance(payload, dict) or payload.get("ok") is not True or not isinstance(payload.get("points"), list):
+        raise DakanuError("暂时无法读取玩家活跃趋势，请稍后再试。")
+    return payload
+
+
+async def fetch_chat_aggregate(limit_per_channel: int = 30, *, region: str = "cn") -> dict[str, object]:
+    """读取 Dakanu 世界频道聚合消息。"""
+    payload = await _fetch_public_json(
+        "/api/chat/messages/aggregate",
+        params={"limit_per_channel": max(1, min(limit_per_channel, 100))},
+        region=region,
+        cache_group="chat-aggregate",
+        cache_ttl=60,
+    )
+    if not isinstance(payload, dict) or payload.get("ok") is not True or not isinstance(payload.get("messages"), list):
+        raise DakanuError("暂时无法读取世界频道动态，请稍后再试。")
+    return payload
+
+
+async def fetch_banned_players(
+    *,
+    offset: int = 0,
+    limit: int = 21,
+    query: str = "",
+    region: str = "cn",
+) -> dict[str, object]:
+    """拉取封神榜记录，支持按 UID 或昵称检索。"""
+    params: dict[str, str | int] = {"offset": max(0, offset), "limit": max(1, min(limit, 100))}
+    cleaned = query.strip()
+    if cleaned:
+        params["q"] = cleaned
+    payload = await _fetch_public_json(
+        "/api/banned-players",
+        params=params,
+        region=region,
+        cache_group="banned-players",
+        cache_ttl=30,
+    )
+    if not isinstance(payload, dict) or payload.get("ok") is not True or not isinstance(payload.get("entries"), list):
+        raise DakanuError("暂时无法读取封神榜，请稍后再试。")
+    return payload
+
+
+async def fetch_replay_download_ticket(room_id: str, *, client: httpx.AsyncClient) -> str:
+    """在调用方的短期 HTTP 会话中申请回放地址，让响应 Cookie 留在该会话内。"""
+    cleaned = room_id.strip()
+    if not cleaned.isdigit():
+        raise DakanuError("对局 ID 格式不正确，请传入纯数字对局 ID。")
+    url = f"{BASE_URL}/api/match/{quote(cleaned, safe='')}/replay"
+    try:
+        response = await client.post(url, timeout=30.0)
+    except httpx.TimeoutException:
+        logger.warning(f"[卡拉彼丘·回放下载] 请求对局 {cleaned} 回放地址超时")
+        raise DakanuError("请求对局回放地址超时，请稍后再试。") from None
+    except httpx.HTTPError as exc:
+        logger.warning(f"[卡拉彼丘·回放下载] 请求对局 {cleaned} 回放地址失败：{exc}")
+        raise DakanuError("请求对局回放地址失败，请稍后再试。") from None
+
+    if response.status_code == 404:
+        raise DakanuError(f"没有找到对局 {cleaned} 的回放文件。")
+    if response.status_code == 429:
+        raise DakanuError("回放请求过于频繁，请稍后再试。")
+    if response.status_code in {502, 503, 504}:
+        raise DakanuError("战绩站暂时无法获取回放，请稍后再试。")
+    if response.status_code != 200:
+        logger.warning(f"[卡拉彼丘·回放下载] 对局 {cleaned} 返回 HTTP {response.status_code}")
+        raise DakanuError("获取对局回放地址失败，请稍后再试。")
+
+    try:
+        payload: object = response.json()
+    except ValueError:
+        raise DakanuError("回放响应数据格式异常，请稍后再试。") from None
+    if not isinstance(payload, dict):
+        raise DakanuError("回放响应数据格式异常，请稍后再试。")
+    if payload.get("ok") is not True:
+        error = payload.get("error")
+        if isinstance(error, str) and error.strip() and "<" not in error:
+            raise DakanuError(error.strip())
+        raise DakanuError("战绩站暂未提供该对局的回放文件。")
+
+    raw_url = payload.get("url")
+    if not isinstance(raw_url, str):
+        raise DakanuError("未获取到可用的回放下载地址。")
+    resolved_url = urljoin(f"{BASE_URL}/", raw_url)
+    base_parts = urlsplit(BASE_URL)
+    target_parts = urlsplit(resolved_url)
+    expected_path = f"/api/match/{cleaned}/replay/download"
+    if (
+        target_parts.scheme != base_parts.scheme
+        or target_parts.netloc != base_parts.netloc
+        or target_parts.path != expected_path
+    ):
+        logger.warning(f"[卡拉彼丘·回放下载] 对局 {cleaned} 返回异常下载地址")
+        raise DakanuError("回放下载地址无效，请稍后再试。")
+
+    return resolved_url
+
+
+@to_thread
+def _fetch_match_statistics_sync(room_id: str, region: str) -> dict[str, object]:
+    cleaned = room_id.strip()
+    if not cleaned.isdigit():
+        raise DakanuError("对局 ID 格式不正确，请传入纯数字对局 ID。")
+    normalized_region = region if region in {"cn", "global"} else "cn"
+    url = f"{BASE_URL}/api/match/{quote(cleaned, safe='')}/statistics"
+    try:
+        with httpx.Client(timeout=90.0, follow_redirects=True, headers=_region_headers(normalized_region)) as client:
+            response = client.get(url, params={"region": normalized_region, "view": "web"})
+    except httpx.TimeoutException:
+        logger.warning(f"[卡拉彼丘·对局分析] 获取对局 {cleaned} 统计超时")
+        raise DakanuError("对局回放解析超时，请稍后再试。") from None
+    except httpx.HTTPError as exc:
+        logger.warning(f"[卡拉彼丘·对局分析] 请求对局 {cleaned} 统计失败：{exc}")
+        raise DakanuError("获取对局分析数据失败，请稍后再试。") from None
+
+    if response.status_code == 404:
+        raise DakanuError(f"没有找到对局 {cleaned} 的回放统计数据。")
+    if response.status_code == 429:
+        raise DakanuError("对局分析请求过于频繁，请稍后再试。")
+    if response.status_code in {502, 503, 504}:
+        raise DakanuError("战绩站暂时无法解析该对局，请稍后再试。")
+    if response.status_code != 200:
+        logger.warning(f"[卡拉彼丘·对局分析] 对局 {cleaned} 统计返回 HTTP {response.status_code}")
+        raise DakanuError("获取对局分析数据失败，请稍后再试。")
+
+    try:
+        payload: object = response.json()
+    except ValueError:
+        raise DakanuError("对局分析数据格式异常，请稍后再试。") from None
+    if not isinstance(payload, dict) or payload.get("ok") is not True:
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, str) and error.strip() and "<" not in error:
+            raise DakanuError(error.strip())
+        raise DakanuError("战绩站暂未提供该对局的分析数据。")
+    return payload
+
+
+async def fetch_match_statistics(room_id: str, *, region: str = "cn") -> dict[str, object]:
+    """获取 Dakanu 回放解析统计原始载荷，供独立对局分析卡片使用。"""
+    return await _fetch_match_statistics_sync(room_id, region)
